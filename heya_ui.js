@@ -19,6 +19,42 @@
   function cardIndex(key){ for(var i = 0; i < D.cards.length; i++){ if(D.cards[i].key === key) return i; } return -1; }
   function cardByKey(key){ var i = cardIndex(key); return i < 0 ? null : D.cards[i]; }
 
+  /* 言葉で探す(2026-12-23)。全角半角・大文字小文字・カタカナとひらがなをそろえて、書いた言葉(空白で区切ると全部)が入っているかを見る */
+  function normQ(s){
+    var t = String(s == null ? '' : s);
+    try{ t = t.normalize('NFKC'); }catch(_){}
+    return t.toLowerCase().replace(/[\u30a1-\u30f6]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0x60); });
+  }
+  function qWords(q){ return normQ(q).split(/\s+/).filter(Boolean); }
+  function hasWords(text, ws){
+    var t = normQ(text);
+    for(var i = 0; i < ws.length; i++){ if(t.indexOf(ws[i]) < 0) return false; }
+    return true;
+  }
+  function cardText(x, api){ return ['title', 'look', 'why', 'warn', 'how', 'note'].map(function(f){ return tx(x, f, api); }).join('\n'); }
+  function rowText(r, api){
+    var g = (D.sheet.groups || []).filter(function(v){ return v.key === r.group; })[0];
+    return [tx(r, 'check', api), tx(r, 'hint', api), g ? tx(g, 'label', api) : ''].join('\n');
+  }
+  /* 探す欄。type=search は戻るボタンの「書きかけ」に数えない */
+  function searchField(api, value, onInput){
+    var f = api.el('div', 'field search-field');
+    f.setAttribute('data-nodirty', '1');
+    var id = 'q-' + Math.floor(Math.random() * 1e6).toString(36);
+    var lb = api.el('label', '', api.T('screen.common.searchLabel'));
+    var inp = document.createElement('input');
+    inp.type = 'search'; inp.id = id; inp.className = 'search-input'; inp.maxLength = 40; inp.value = value || '';
+    lb.setAttribute('for', id);
+    inp.addEventListener('input', function(){ onInput(inp.value); });
+    f.appendChild(lb); f.appendChild(inp);
+    return f;
+  }
+  /* 年末年始(12月28日から1月3日・端末の日付)。「平日のみ」の窓口に一言添える。引数の日付で確かめられる */
+  function isYearEnd(d){
+    var m = d.getMonth() + 1, day = d.getDate();
+    return (m === 12 && day >= 28) || (m === 1 && day <= 3);
+  }
+
   /* 気になること */
   function getConcerns(api){
     var saved = api.load('concerns', []);
@@ -280,6 +316,8 @@
     getConcerns: getConcerns, setConcern: setConcern, fits: fits,
     isDone: isDone, setDone: setDone,
     strengthTag: strengthTag, link: link, orgName: orgName, notApp: notApp, overlay: overlay, mount: mount,
+    qWords: qWords, hasWords: hasWords, cardText: cardText, rowText: rowText, searchField: searchField,
+    isYearEnd: isYearEnd, now: function(){ return new Date(); },
     openCard: openCard, openSources: openSources, openPrivacy: openPrivacy,
     clearSafety: function(){ safetyOn = false; }
   };

@@ -5,7 +5,7 @@
    ・気になることを選んでいれば、合うカードに「合う」の印。「合うものだけ」で絞れる（ほかのカードも「ぜんぶ見る」で戻せる）
    ・たしかめた印は ✓ だけ出す（数や割合は出さない） */
 (function(){
-  var stage = 'all', onlyFit = false, restOpen = false;
+  var stage = 'all', onlyFit = false, restOpen = false, query = '';
   function isGeneral(x){ var cs = x.concerns || []; return !cs.length || cs.indexOf('all') >= 0; }
   window.SCREENS.register('cards', {
     render: function(c, api){
@@ -15,6 +15,11 @@
       if(!sel.length) onlyFit = false;
       var h = api.el('h1', 'scr-title', api.T('screen.cards.title'));
       c.appendChild(h);
+      c.appendChild(U.searchField(api, query, function(v){ query = v; draw(); }));
+      var filters = api.el('div', 'card-filters');     // 探しているあいだは隠す(段階や「合う」にかかわらず、全部から探す)
+      var scope = api.el('p', 'hint search-scope hidden', api.T('screen.cards.searchScope'));
+      c.appendChild(scope);
+      c.appendChild(filters);
 
       var tabs = api.el('div', 'chips stage-chips');
       var opts = [{ key:'all', label:api.T('screen.cards.all') }].concat(D.stages.filter(function(s){
@@ -27,17 +32,17 @@
         api.Tap.bind(b, function(){ stage = o.key; api.go('cards'); });
         tabs.appendChild(b);
       });
-      c.appendChild(tabs);
+      filters.appendChild(tabs);
 
       if(sel.length){
         var fb = api.el('button', 'btn fit-toggle' + (onlyFit ? ' primary' : ''), onlyFit ? api.T('screen.cards.showAll') : api.T('screen.cards.onlyFit'));
         fb.type = 'button';
         api.Tap.bind(fb, function(){ onlyFit = !onlyFit; api.go('cards'); });
-        c.appendChild(fb);
+        filters.appendChild(fb);
       }
 
       var cur = D.stages.filter(function(s){ return s.key === stage; })[0];
-      if(cur) c.appendChild(api.el('p', 'hint', U.tx(cur, 'lead', api)));
+      if(cur) filters.appendChild(api.el('p', 'hint', U.tx(cur, 'lead', api)));
 
       var list = api.el('ul', 'card-list');
       var empty = api.el('p', 'empty hidden', api.T('screen.cards.noFit'));
@@ -48,18 +53,25 @@
       c.appendChild(empty);
       c.appendChild(restBtn);
       c.appendChild(rest);
+      var rowsBox = api.el('div', 'search-rows');
+      c.appendChild(rowsBox);
       api.Tap.bind(restBtn, function(){ restOpen = !restOpen; draw(); });
       /* カードを閉じたら、一覧だけ描き直す（たしかめた印。読んでいた位置はそのまま） */
       function draw(){
         list.textContent = '';
         rest.textContent = '';
+        rowsBox.textContent = '';
+        var ws = U.qWords(query), searching = ws.length > 0;
+        filters.classList.toggle('hidden', searching);
+        scope.classList.toggle('hidden', !searching);
         var shown = 0, restN = 0;
         D.cards.forEach(function(x, i){
-          if(stage !== 'all' && x.stage !== stage) return;
+          if(!searching && stage !== 'all' && x.stage !== stage) return;
+          if(searching && !U.hasWords(U.cardText(x, api), ws)) return;
           var fit = U.fits(x, sel);
-          if(onlyFit && !fit) return;
+          if(!searching && onlyFit && !fit) return;
           var into = list;
-          if(!fit && !isGeneral(x)){ restN++; if(!restOpen) return; into = rest; }
+          if(!searching && !fit && !isGeneral(x)){ restN++; if(!restOpen) return; into = rest; }
           else shown++;
           var li = api.el('li', 'card-row' + (fit ? ' fit' : ''));
           var b = api.el('button', 'card-btn');
@@ -77,7 +89,19 @@
           li.appendChild(b);
           into.appendChild(li);
         });
-        empty.classList.toggle('hidden', shown > 0 || restN > 0);
+        var rows = searching ? D.sheet.rows.filter(function(r){ return U.hasWords(U.rowText(r, api), ws); }) : [];
+        if(rows.length){
+          rowsBox.appendChild(api.el('h2', 'sec-h', api.T('screen.cards.searchRowsH')));
+          var ul = api.el('ul', 'search-rowlist');
+          rows.forEach(function(r){ ul.appendChild(api.el('li', '', (r.star ? '★ ' : '') + U.tx(r, 'check', api))); });
+          rowsBox.appendChild(ul);
+          var open = api.el('button', 'btn wide search-sheet-btn', api.T('screen.cards.searchOpenSheet'));
+          open.type = 'button';
+          api.Tap.bind(open, function(){ U.openSheetView(window.App ? window.App.api() : api, query); });
+          rowsBox.appendChild(open);
+        }
+        empty.textContent = api.T(searching ? 'screen.common.searchNone' : 'screen.cards.noFit');
+        empty.classList.toggle('hidden', shown > 0 || restN > 0 || rows.length > 0);
         restBtn.classList.toggle('hidden', !restN);
         restBtn.textContent = (restOpen ? '▼ ' : '▶ ') + String(api.T(restOpen ? 'screen.cards.restHide' : 'screen.cards.restShow')).replace('{n}', restN);
         restBtn.setAttribute('aria-expanded', restOpen ? 'true' : 'false');

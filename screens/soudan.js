@@ -72,6 +72,7 @@
     }
     if(ct.text) String(U.tx(ct, 'text', api)).split(/\n+/).forEach(function(p){ if(p.trim()) box.appendChild(api.el('p', 'ct-text', p.trim())); });
     if(ct.hours) box.appendChild(api.el('p', 'hint ct-hours', U.tx(ct, 'hours', api)));
+    if((ct.tags || []).indexOf('weekday') >= 0 && U.isYearEnd(U.now())) box.appendChild(api.el('p', 'ct-yearend', api.T('screen.soudan.yearEnd')));
     if(ct.find){
       var fp = api.el('p', 'ct-find');
       fp.appendChild(api.el('strong', '', api.T('screen.soudan.find') + '：'));

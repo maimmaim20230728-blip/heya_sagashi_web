@@ -171,3 +171,19 @@ table.cmp th.cmp-prop{ font-size:.9em; min-width:5em; background:var(--green-lit
 .ct-tag{ border:1.5px solid var(--aqua-edge); background:var(--aqua-lite); color:var(--aqua); border-radius:999px; padding:0 10px; font-size:.82em; font-weight:700; }
 .guide-again-btn{ margin:0 0 4px; }
 .contact .fit-mark{ vertical-align:middle; }
+
+/* 言葉で探す・2つの部屋の見比べ・年末年始の一言(2026-12-23) */
+.search-input{ width:100%; box-sizing:border-box; min-height:52px; font-size:1em; font-family:inherit; padding:8px 10px; border:2px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+.search-rowlist{ margin:0 0 10px; padding-left:1.3em; }
+.search-rowlist li{ margin:0 0 6px; overflow-wrap:anywhere; }
+.pair-btn{ margin:0 0 10px; }
+table.pair{ width:100%; table-layout:fixed; border-collapse:collapse; }
+table.pair th, table.pair td{ border:1.5px solid var(--line); padding:6px 4px; vertical-align:middle; overflow-wrap:anywhere; }
+table.pair th.pair-item{ width:42%; text-align:left; font-weight:700; background:var(--card); }
+table.pair th.pair-room{ text-align:center; font-size:.9em; background:var(--green-lite); }
+table.pair td{ text-align:center; }
+table.pair td.pair-mark{ font-size:1.5em; font-weight:800; }
+table.pair td.pair-none{ font-size:.82em; color:var(--sub); }
+table.pair tr.diff th, table.pair tr.diff td{ background:var(--gold-lite); }
+.pair-diff{ display:inline-block; margin:2px 0 0 4px; padding:0 6px; border:1.5px solid var(--gold-edge); border-radius:8px; color:var(--gold); font-size:.82em; }
+.ct-yearend{ margin:4px 0 8px; font-weight:700; color:var(--coral); }

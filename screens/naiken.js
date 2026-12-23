@@ -42,7 +42,69 @@
     return L.join('\r\n') + '\r\n';
   }
 
-  function openSheet(api, propId, onclose){
+  /* 2つの部屋を横に並べて、条件の○△×を見比べる(2026-12-23)。読むだけ(印は「条件」の画面でつける)。点数・順位・おすすめは出さない */
+  function openCompare(api){
+    var U = window.HEYA_UI;
+    var ia = 0, ib = 1;
+    var ov = U.overlay(api, 'pair-ov');
+    U.mount(ov, api, function(api){
+      var box = api.el('div', 'pair-box');
+      var h = api.el('h2', 'scr-title', api.T('screen.naiken.pairH'));
+      h.setAttribute('tabindex', '-1');
+      box.appendChild(h);
+      box.appendChild(api.el('p', 'hint', api.T('screen.naiken.pairLead')));
+      var props = api.load('props', []) || [];
+      var J = api.load('joken', null) || {};
+      var must = Array.isArray(J.must) ? J.must : [], items = must.concat(Array.isArray(J.want) ? J.want : []);
+      var out = api.el('div', 'pair-out');
+      function pick(label, id, cur, set){
+        var f = api.el('div', 'field');
+        f.setAttribute('data-nodirty', '1');
+        var lb = api.el('label', '', label);
+        var s = document.createElement('select');
+        s.id = id; lb.setAttribute('for', id);
+        props.forEach(function(p, i){ var o = document.createElement('option'); o.value = String(i); o.textContent = p.name; s.appendChild(o); });
+        s.value = String(cur);
+        s.addEventListener('change', function(){ set(Number(s.value)); draw(); });
+        f.appendChild(lb); f.appendChild(s);
+        box.appendChild(f);
+      }
+      pick(api.T('screen.naiken.pairA'), 'pair-a', ia, function(v){ ia = v; });
+      pick(api.T('screen.naiken.pairB'), 'pair-b', ib, function(v){ ib = v; });
+      box.appendChild(out);
+      function markOf(p, it){ var v = (p.marks && p.marks[it.id]) || ''; return MARK[v] ? MARK[v] : ''; }
+      function draw(){
+        out.textContent = '';
+        var a = props[ia], b = props[ib];
+        if(!a || !b) return;
+        if(ia === ib){ out.appendChild(api.el('p', 'note', api.T('screen.naiken.pairSame'))); return; }
+        if(!items.length){ out.appendChild(api.el('p', 'hint', api.T('screen.joken.noItems'))); return; }
+        var tb = document.createElement('table');
+        tb.className = 'pair';
+        var tr = document.createElement('tr');
+        tr.appendChild(api.el('th', 'pair-item', ''));
+        tr.appendChild(api.el('th', 'pair-room', a.name));
+        tr.appendChild(api.el('th', 'pair-room', b.name));
+        tb.appendChild(tr);
+        items.forEach(function(it){
+          var va = markOf(a, it), vb = markOf(b, it);
+          var diff = !!(va && vb && va !== vb);   // 両方に印があって、ちがうときだけ
+          var row = document.createElement('tr');
+          if(diff) row.className = 'diff';
+          var th = api.el('th', 'pair-item', (must.indexOf(it) >= 0 ? '◆ ' : '') + it.text);
+          if(diff) th.appendChild(api.el('span', 'pair-diff', api.T('screen.naiken.pairDiff')));
+          row.appendChild(th);
+          [va, vb].forEach(function(v){ row.appendChild(api.el('td', v ? 'pair-mark' : 'pair-none', v || api.T('screen.naiken.exportNoMark'))); });
+          tb.appendChild(row);
+        });
+        out.appendChild(tb);
+      }
+      draw();
+      return { box: box, h: h };
+    });
+  }
+
+  function openSheet(api, propId, onclose, q){
     var U = window.HEYA_UI, D = U.D, S = D.sheet;
     var mount = U.mount;
     var props = api.load('props', []) || [];
@@ -53,6 +115,7 @@
       if(!api.save('props', all)){ api.toast(api.T('common.storageFull')); return false; }
       return true;   // 2026-10-30: 呼び出し側が「ほぞんしました」を出すかを決められるように
     }
+    var query = q || '';
     var ov = U.overlay(api, 'sheet-ov');
     ov._onclose = onclose || null;
     mount(ov, api, function(api){
@@ -75,6 +138,21 @@
     api.Tap.bind(bt, function(){ var open = bl.classList.contains('hidden'); bl.classList.toggle('hidden', !open); bt.textContent = (open ? '▾ ' : '▸ ') + api.T('screen.naiken.bringH'); });
     box.appendChild(bt); box.appendChild(bl);
 
+    var shownRows = [];                 // 探す欄で隠す・出す
+    var none = api.el('p', 'empty hidden', api.T('screen.common.searchNone'));
+    box.appendChild(U.searchField(api, query, function(v){ query = v; filterRows(); }));
+    box.appendChild(none);
+    function filterRows(){
+      var ws = U.qWords(query), any = false;
+      shownRows.forEach(function(x){
+        var n = 0;
+        x.items.forEach(function(it){ var ok = !ws.length || U.hasWords(U.rowText(it.r, api), ws); it.li.classList.toggle('hidden', !ok); if(ok) n++; });
+        x.sec.classList.toggle('hidden', !n);
+        if(n) any = true;
+      });
+      none.classList.toggle('hidden', any);
+    }
+
     var sel = U.getConcerns(api);
     S.groups.forEach(function(g){
       var rows = S.rows.filter(function(r){ return r.group === g.key; });
@@ -83,6 +161,8 @@
       sec.appendChild(api.el('h3', 'nk-gh', U.tx(g, 'label', api)));
       if(g.lead) sec.appendChild(api.el('p', 'hint', U.tx(g, 'lead', api)));
       var ul = api.el('ul', 'nk-rows');
+      var found = { sec: sec, items: [] };
+      shownRows.push(found);
       rows.forEach(function(r){
         var li = api.el('li', 'nk-row' + (U.fits(r, sel) ? ' fit' : ''));
         var main;
@@ -125,6 +205,7 @@
           li.appendChild(sp);
         }
         ul.appendChild(li);
+        found.items.push({ r: r, li: li });
       });
       sec.appendChild(ul);
       box.appendChild(sec);
@@ -185,9 +266,12 @@
       box.appendChild(xb);
       box.appendChild(api.el('p', 'hint', api.T('screen.naiken.exportHint')));
     }
+    filterRows();
     return { box: box, h: h };
     });
   }
+  /* カードの画面の「言葉で探す」から、記録しないシートを探した言葉のまま開く */
+  window.HEYA_UI.openSheetView = function(api, q){ openSheet(api, null, null, q); };
 
   window.SCREENS.register('naiken', {
     render: function(c, api){
@@ -205,9 +289,14 @@
       c.appendChild(f);
       var list = api.el('ul', 'list prop-list');
       c.appendChild(list);
+      var pair = api.el('button', 'btn wide pair-btn hidden', api.T('screen.naiken.pairBtn'));
+      pair.type = 'button';
+      api.Tap.bind(pair, function(){ openCompare(window.App ? window.App.api() : api); });
+      c.appendChild(pair);
       function draw(){
         list.textContent = '';
         var props = api.load('props', []) || [];
+        pair.classList.toggle('hidden', props.length < 2);
         props.forEach(function(p){
           var li = api.el('li', '');
           var b = api.el('button', 'prop-btn', p.name);
